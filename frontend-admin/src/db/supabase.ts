@@ -43,11 +43,15 @@ export async function loginUser(email: string, password: string) {
 
 // Sign up new business owner
 export async function signUpUser(email: string, password: string, fullName: string) {
+  const redirectTo =
+    typeof window !== "undefined" ? `${window.location.origin}/login` : undefined;
+
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
     options: {
       data: { name: fullName },
+      emailRedirectTo: redirectTo,
     },
   });
 
