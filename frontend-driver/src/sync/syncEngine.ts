@@ -461,18 +461,32 @@ async function runSyncQueue() {
             if (localRecord?.remoteId) updatePayload[key] = localRecord.remoteId;
           }
 
-          const { data, error } = await supabase
-            .from(remoteTable)
-            .update(updatePayload)
-            .eq("id", remoteId)
-            .select("id")
-            .single();
-          if (error) throw error;
-          if (!data) throw new Error(`Remote ${item.tableName} update returned no row`);
+          let updatedId: string | null = null;
+          if (remoteTable === "route_sessions" && updatePayload.status) {
+            const { data: rpcData, error: rpcError } = await supabase.rpc(
+              "driver_transition_route_session",
+              {
+                p_session_id: remoteId,
+                p_target_status: updatePayload.status,
+              }
+            );
+            if (rpcError) throw rpcError;
+            updatedId = (rpcData as any)?.id ?? remoteId;
+          } else {
+            const { data, error } = await supabase
+              .from(remoteTable)
+              .update(updatePayload)
+              .eq("id", remoteId)
+              .select("id")
+              .single();
+            if (error) throw error;
+            if (!data) throw new Error(`Remote ${item.tableName} update returned no row`);
+            updatedId = data.id;
+          }
 
-          if (localDbId) {
+          if (localDbId && updatedId) {
             const localTable: any = (db as any)[item.tableName];
-            await localTable.update(Number(localDbId), { remoteId: data.id, synced: true });
+            await localTable.update(Number(localDbId), { remoteId: updatedId, synced: true });
           }
         } else if (item.operation === "insert") {
           const payload = { ...item.payload };
@@ -667,11 +681,24 @@ async function runSyncQueue() {
           console.debug("  payloadSnake:", safeStringify(payloadSnake));
           console.debug("  insertPayload (after filtering):", safeStringify(insertPayload));
 
-          let insertResult = await supabase
-            .from(remoteTable)
-            .insert(insertPayload)
-            .select()
-            .single();
+          let insertResult: { data: any; error: any };
+          if (remoteTable === "expenses") {
+            const { data: rpcData, error: rpcError } = await supabase.rpc("record_driver_expense", {
+              p_session_id: insertPayload.session_id,
+              p_category: insertPayload.category,
+              p_amount: insertPayload.amount,
+              p_description: insertPayload.description ?? null,
+              p_spent_at: insertPayload.spent_at ?? new Date().toISOString(),
+              p_local_id: operationLocalId ?? insertPayload.local_id ?? null,
+            });
+            insertResult = { data: rpcData ? { id: (rpcData as any).id } : null, error: rpcError };
+          } else {
+            insertResult = await supabase
+              .from(remoteTable)
+              .insert(insertPayload)
+              .select()
+              .single();
+          }
 
           if (insertResult.error) {
             const isDuplicateOperation =

@@ -23,14 +23,12 @@ export default function DriverAddLead() {
     setSaving(true);
     setMessage("");
     try {
-      const { error } = await supabase.from("shop_leads").insert({
-        name: name.trim(),
-        phone: phone.trim() || null,
-        address: address.trim() || null,
-        owner_name: ownerName.trim() || null,
-        notes: notes.trim() || null,
-        driver_id: session?.user?.id || null,
-        status: "pending",
+      const { error } = await supabase.rpc("submit_shop_lead", {
+        p_name: name.trim(),
+        p_phone: phone.trim() || null,
+        p_address: address.trim() || null,
+        p_owner_name: ownerName.trim() || null,
+        p_notes: notes.trim() || null,
       });
       if (error) throw error;
       setMessage("✅ Lead submitted! Admin will review and add the shop.");
