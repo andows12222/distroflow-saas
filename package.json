@@ -1,0 +1,24 @@
+{
+  "name": "flour-distribution-system",
+  "private": true,
+  "workspaces": [
+    "backend",
+    "frontend-admin",
+    "frontend-driver"
+  ],
+  "scripts": {
+    "install-all": "npm install --workspaces",
+    "dev:backend": "npm --workspace backend run dev",
+    "dev:admin": "npm --workspace frontend-admin run dev",
+    "dev:driver": "npm --workspace frontend-driver run dev"
+  },
+  "allowScripts": {
+    "bcrypt@5.1.1": true,
+    "core-js@3.49.0": true,
+    "esbuild@0.27.7": true,
+    "sqlite3@5.1.7": true
+  },
+  "devDependencies": {
+    "supabase": "^3.4.0"
+  }
+}

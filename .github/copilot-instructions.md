@@ -1,0 +1,4 @@
+- Scaffold a full-stack project with backend, admin frontend, and driver frontend.
+- Use free open-source tools only.
+- Include clear README and workspace metadata.
+- Do not add paid or trial dependencies.
