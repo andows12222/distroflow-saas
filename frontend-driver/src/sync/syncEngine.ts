@@ -530,6 +530,10 @@ async function runSyncQueue() {
           };
 
           const ensureRemoteForLocalRecord = async (localTable: string, localId: number) => {
+            if (FINANCIAL_TABLES.has(localTable)) {
+              console.warn(`ensureRemoteForLocalRecord blocked for financial table ${localTable}`);
+              return null;
+            }
             try {
               const tbl: any = (db as any)[localTable];
               if (!tbl || typeof tbl.get !== "function") return null;
@@ -692,6 +696,8 @@ async function runSyncQueue() {
               p_local_id: operationLocalId ?? insertPayload.local_id ?? null,
             });
             insertResult = { data: rpcData ? { id: (rpcData as any).id } : null, error: rpcError };
+          } else if (FINANCIAL_TABLES.has(item.tableName)) {
+            throw new Error(`Direct insert into financial table "${remoteTable}" is disabled; use the dedicated RPC.`);
           } else {
             insertResult = await supabase
               .from(remoteTable)

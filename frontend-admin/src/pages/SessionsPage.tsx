@@ -92,26 +92,13 @@ export default function SessionsPage() {
   }
 
   async function insertSession(status: string, driverId: string) {
-    const basePayload = await getSessionPayload(status, driverId);
-    const existing = await fetchSessionForDate(today, driverId);
-    if (existing) return existing;
-
-    const { data, error } = await supabase
-      .from("route_sessions")
-      .insert(basePayload)
-      .select()
-      .single();
-
-    if (!error) return data;
-
-    const message = String(error?.message || "").toLowerCase();
-    const isDuplicate = (error as any)?.code === "23505" || message.includes("duplicate key");
-    if (isDuplicate) {
-      const existingAfterConflict = await fetchSessionForDate(today, driverId);
-      if (existingAfterConflict) return existingAfterConflict;
-    }
-
-    throw error;
+    const { data, error } = await supabase.rpc("admin_create_route_session", {
+      p_driver_id: driverId,
+      p_session_date: today,
+      p_status: status,
+    });
+    if (error) throw error;
+    return data;
   }
 
   async function fetchAllSessions() {
@@ -340,32 +327,15 @@ useEffect(() => { loadData(); }, []);
   quantity_returned: 0,
 }));
 
-      // Replace only this session's loads. Never delete another session's stock.
-      const { data: existing } = await supabase
-        .from("truck_loads")
-        .select("product_id")
-        .eq("session_id", todaySession.id);
-
-      const nextProductIds = new Set(entries.map((entry) => entry.product_id));
-      const removedProductIds = (existing || [])
-        .map((row) => row.product_id)
-        .filter((productId) => !nextProductIds.has(productId));
-
-      if (removedProductIds.length > 0) {
-        const { error } = await supabase
-          .from("truck_loads")
-          .delete()
-          .eq("session_id", todaySession.id)
-          .in("product_id", removedProductIds);
-        if (error) throw error;
-      }
-
-      if (entries.length > 0) {
-        const { error } = await supabase
-          .from("truck_loads")
-          .upsert(entries, { onConflict: "session_id,product_id" });
-        if (error) throw error;
-      }
+      const { error } = await supabase.rpc("admin_set_truck_loads", {
+        p_session_id: todaySession.id,
+        p_entries: entries.map((entry) => ({
+          product_id: entry.product_id,
+          quantity_loaded: entry.quantity_loaded,
+          quantity_returned: entry.quantity_returned ?? 0,
+        })),
+      });
+      if (error) throw error;
 
       const nextLoads = Object.fromEntries(entries.map((entry) => [entry.product_id, entry.quantity_loaded]));
       setTruckLoads(nextLoads);

@@ -134,11 +134,8 @@ export default function SettingsPage() {
     const fullName = form.full_name.trim();
     const email = form.email.trim().toLowerCase();
     const phone = form.phone.trim();
-    const password = form.password;
     if (!fullName) return setMessage("Name is required.");
     if (!email) return setMessage("Email is required.");
-    if (!editingDriver && !password) return setMessage("Password is required for a new driver.");
-    if (password && password.length < 8) return setMessage("Password must be at least 8 characters.");
     setSaving(true);
     setMessage("");
     try {
@@ -157,26 +154,17 @@ export default function SettingsPage() {
         return;
       }
 
-      // Create auth user using an ephemeral client so the admin session stays intact
-      const ephemeral = createEphemeralClient();
-      const { data: signUpData, error: signUpError } = await ephemeral.auth.signUp({
-        email,
-        password,
-        options: { data: { name: fullName, role: "driver" } },
+      const { data: inviteData, error: inviteError } = await supabase.functions.invoke("invite-driver", {
+        body: {
+          full_name: fullName,
+          email,
+          phone: phone || null,
+        },
       });
-      if (signUpError) throw signUpError;
-      const authUserId = signUpData.user?.id;
-      if (!authUserId) throw new Error("Failed to create driver auth account.");
+      if (inviteError) throw inviteError;
+      if (inviteData?.error) throw new Error(inviteData.error);
 
-      const { error: regError } = await supabase.rpc("admin_register_driver", {
-        p_auth_user_id: authUserId,
-        p_full_name: fullName,
-        p_email: email,
-        p_phone: phone || null,
-      });
-      if (regError) throw regError;
-
-      setMessage("Driver created successfully. They can sign in on the Driver Portal with their email and password.");
+      setMessage("Driver invited successfully. They will receive an email link to set their password.");
       setShowForm(false);
       await loadDrivers();
     } catch (error: any) {

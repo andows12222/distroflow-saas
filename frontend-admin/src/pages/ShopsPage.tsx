@@ -23,28 +23,6 @@ export default function ShopsPage() {
 
   useEffect(() => { loadShops(); }, []);
 
-  const isMissingColumnError = (error: any) => {
-    const raw = error?.message || error?.msg || error?.details || error?.hint || error;
-    const message = String(raw || "").toLowerCase();
-    return (
-      (message.includes("column") && message.includes("does not exist")) ||
-      (message.includes("could not find") && message.includes("schema cache")) ||
-      /could not find.*column/.test(message) ||
-      /column .* does not exist/.test(message)
-    );
-  };
-
-  const withoutUnsupportedShopColumns = (payload: typeof EMPTY_SHOP, error: any) => {
-    const compatiblePayload: any = { ...payload };
-    const message = String(error?.message || "").toLowerCase();
-
-    for (const column of ["email", "notes", "credit_limit"]) {
-      if (message.includes(column)) delete compatiblePayload[column];
-    }
-
-    return compatiblePayload;
-  };
-
   async function loadShops() {
     setIsLoading(true);
     const { data } = await supabase
@@ -91,24 +69,11 @@ export default function ShopsPage() {
       };
 
       if (editingShop) {
-        let { error } = await supabase.from("shops").update(payload).eq("id", editingShop.id);
-        if (error && isMissingColumnError(error)) {
-          const retry = await supabase
-            .from("shops")
-            .update(withoutUnsupportedShopColumns(payload, error))
-            .eq("id", editingShop.id);
-          error = retry.error;
-        }
+        const { error } = await supabase.from("shops").update(payload).eq("id", editingShop.id);
         if (error) throw error;
         setMessage("Shop updated.");
       } else {
-        let { error } = await supabase.from("shops").insert(payload);
-        if (error && isMissingColumnError(error)) {
-          const retry = await supabase
-            .from("shops")
-            .insert(withoutUnsupportedShopColumns(payload, error));
-          error = retry.error;
-        }
+        const { error } = await supabase.from("shops").insert(payload);
         if (error) throw error;
         setMessage("Shop added.");
       }

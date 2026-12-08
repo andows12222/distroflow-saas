@@ -20,3 +20,5 @@ project_file_report.txt
 
 .git_disabled/
 supabase/.temp/
+local.properties
+**/local.properties
